@@ -26,8 +26,7 @@ function describe(name, r, a) {
     case 'running': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Updating…'), bar: true }
     case 'restarting': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Restarting dsh…'), bar: true }
     case 'error': return { icon: ['error', 'dsuk-err'], sub: sub(r.msg), foot: [later, button('Retry', () => a.update(name), 'primary')] }
-    case 'done': return { icon: ['check', 'dsuk-ok'], sub: sub('Updated to ', { b: r.from }, '. Reload to use it, or restart dsh.'), // dsh hot-loaded it: Reload shows the new UI. Restart is there too for changes that only a fresh process picks up.
-      foot: [...(r.canRestart ? [button('Restart dsh', a.restartNow, 'ghost')] : []), button('Reload', a.reload, 'primary')] }
+    case 'done': return { icon: ['check', 'dsuk-ok'], sub: sub('Updated to ', { b: r.from }, '. Reload to use it.'), foot: [button('Reload', a.reload, 'primary')] }
     case 'restart': return {
       icon: ['restart', 'dsuk-warn'], sub: sub('Updated to ', { b: r.from }, '. ', r.msg || 'Restart dsh to apply it.'),
       // With several waiting, one shared button in the header restarts for all of them.

@@ -36,7 +36,7 @@ npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
    }
    ```
 
-4. Bundle it into `lib/client.js` (esbuild does this for a dev dependency; keep `react` external, dsh provides it). Users need nothing extra.
+4. Bundle it into `lib/client.js` (esbuild does this for a dev dependency; keep `react` external, dsh provides it; `react` is an optional peer, only the client bundle uses it). Users need nothing extra.
 
 ## How it works
 

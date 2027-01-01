@@ -13,10 +13,20 @@ import { createRestart } from './restart.js'
 export function registerUpdateNotice(ctx, packageName) {
   const manager = ctx?.remote?.pluginManager
   if (typeof document === 'undefined' || !manager) return () => {}
-  const kit = (window[GLOBAL_KEY] ??= createKit({ api: createApi(manager), restart: createRestart(), dismissed: createDismissed(), view: createCard() }))
-  kit.add(packageName)
+  const shared = (window[GLOBAL_KEY] ??= createShared())
+  shared.providers.set(packageName, manager)
+  shared.kit.add(packageName)
   return () => {
-    kit.remove(packageName)
-    if (kit.names.size === 0) { kit.destroy(); delete window[GLOBAL_KEY] }
+    shared.providers.delete(packageName)
+    shared.kit.remove(packageName)
+    if (shared.kit.names.size === 0) { shared.kit.destroy(); delete window[GLOBAL_KEY] }
   }
+}
+
+/** One kit per page. Its plugin-manager connection always comes from a plugin that is still loaded. */
+function createShared() {
+  const providers = new Map()
+  const api = createApi(() => providers.values().next().value ?? null)
+  const kit = createKit({ api, restart: createRestart(), dismissed: createDismissed(), view: createCard() })
+  return { kit, providers }
 }

@@ -18,25 +18,22 @@ const sub = (...parts) => {
   for (const p of parts) s.append(typeof p === 'string' ? p : Object.assign(el('b'), { textContent: p.b }))
   return s
 }
+const count = (rows, ...phases) => [...rows.values()].filter(r => phases.includes(r.phase)).length
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-/** What a row shows: [icon name + tone, sub line, footer element(s)]. Pure view logic per phase. */
+/** What one row shows for its phase: icon, sub line, optional buttons / progress bar. */
 function describe(name, r, a) {
   const later = button('Later', () => a.dismiss(name))
   switch (r.phase) {
-    case 'running': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Updating…'), bar: true }
+    case 'queued': return { icon: ['clock', ''], sub: sub('Waiting · ', { b: r.to }) }
+    case 'running': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Installing ', { b: r.to }, '…'), bar: true }
     case 'restarting': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Restarting dsh…'), bar: true }
     case 'error': return { icon: ['error', 'dsuk-err'], sub: sub(r.msg), foot: [later, button('Retry', () => a.update(name), 'primary')] }
-    case 'done': return { icon: ['check', 'dsuk-ok'], sub: sub('Updated to ', { b: r.from }, '. Reload to use it.'), foot: [button('Reload', a.reload, 'primary')] }
-    case 'restart': return {
-      icon: ['restart', 'dsuk-warn'], sub: sub('Updated to ', { b: r.from }, '. ', r.msg || 'Restart dsh to apply it.'),
-      // With several waiting, one shared button in the header restarts for all of them.
-      foot: a.sharedRestart ? undefined : r.canRestart
-        ? [button('Restart now', a.restartNow, 'primary')]
-        : [el('span', 'dsuk-note', 'Restart dsh yourself to apply this update.')],
-    }
+    case 'done': return { icon: ['check', 'dsuk-ok'], sub: sub('Updated to ', { b: r.from }) }
+    case 'restart': return { icon: ['restart', 'dsuk-warn'], sub: sub('Updated to ', { b: r.from }, ' · needs a restart') }
     default:
       if (r.blocked) return { icon: ['warn', 'dsuk-warn'], sub: sub('Version ', { b: r.newest }, ' needs a different dsh'), foot: [later] }
-      return { icon: ['up', ''], sub: sub({ b: r.from }, ' → ', { b: r.to }), foot: [later, button('Update', () => a.update(name), 'primary')] }
+      return { icon: ['up', ''], sub: sub({ b: r.from }, ' → ', { b: r.to }), action: button('Update', () => a.update(name), 'ghost') }
   }
 }
 
@@ -51,45 +48,80 @@ function buildRow(name, r, a) {
   const text = el('div', 'dsuk-text')
   text.append(title, d.sub)
   main.append(ic, text)
+  if (d.action) main.append(d.action)
   row.append(main)
   if (d.bar) row.append(el('div', 'dsuk-bar'))
   if (d.foot) { const f = el('div', 'dsuk-actions'); f.append(...d.foot); row.append(f) }
   return row
 }
 
-/** Header buttons: one Update all when 2+ updates wait, one shared Restart now when 2+ wait for a restart. */
-function headerActions(rows, a) {
-  const all = [...rows.values()]
-  const idle = all.filter(r => r.phase === 'idle' && !r.blocked).length
-  const restartable = all.filter(r => r.phase === 'restart')
-  const out = []
-  if (idle >= 2) out.push(button('Update all', a.updateAll, 'primary'))
-  if (restartable.length >= 2 && restartable.every(r => r.canRestart)) out.push(button('Restart now', a.restartNow, 'primary'))
-  return out
+/** The collapsed pill's label and tone: what the user most needs to know. */
+function pillState(rows) {
+  const restart = count(rows, 'restart'), busy = count(rows, 'queued', 'running'), failed = count(rows, 'error')
+  if (restart) return ['restart', 'dsuk-warn', 'Restart needed']
+  const finished = count(rows, 'done', 'restart', 'error')
+  if (busy) return ['spin', '', `Updating ${finished + 1} of ${finished + busy}…`]
+  if (failed) return ['error', 'dsuk-err', `${plural(failed, 'update')} failed`]
+  const waiting = count(rows, 'idle')
+  return ['up', '', waiting ? `${plural(waiting, 'update')} available` : 'Plugins up to date']
 }
 
-/** The floating card. One instance per page, shared by every plugin using the kit. */
+/** Summary line inside the open panel, plus its main button. */
+function overview(rows, a) {
+  const idle = [...rows.values()].filter(r => r.phase === 'idle' && !r.blocked).length
+  const busy = count(rows, 'queued', 'running'), restart = count(rows, 'restart'), done = count(rows, 'done'), finished = count(rows, 'done', 'restart', 'error')
+  if (restart) return { text: `${plural(restart, 'update')} installed · restart dsh to apply`, button: button('Restart now', a.restartNow, 'primary') }
+  if (busy) return { text: `Installing ${finished + 1} of ${finished + busy}…` }
+  if (idle >= 1) return { text: `${plural(idle, 'plugin')} can be updated`, button: idle >= 2 ? button('Update all', a.updateAll, 'primary') : null }
+  if (done) return { text: `${plural(done, 'update')} installed`, button: button('Reload', a.reload, 'primary') }
+  return { text: '' }
+}
+
+/** The floating widget: a small pill, expanding into the update overview. One per page. */
 export function createCard() {
   let host = null
+  let wasOpen = false
   return {
-    render({ rows, ...actions }) {
+    render({ rows, open, ...actions }) {
       if (rows.size === 0) { host?.remove(); host = null; return }
       if (!host) {
         ensureCardStyles()
-        host = el('div', 'dsuk-card')
+        host = el('div', 'dsuk-root')
         host.setAttribute('role', 'status')
         host.setAttribute('aria-live', 'polite')
         host.dataset.dshUpdateKit = ''
         document.body.appendChild(host)
       }
+      const [pillIcon, tone, label] = pillState(rows)
+      const pill = el('button', `dsuk-pill ${tone}`)
+      pill.type = 'button'
+      pill.setAttribute('aria-expanded', String(open))
+      pill.onclick = actions.toggle
+      pill.append(icon(pillIcon, pillIcon === 'spin' ? 'dsuk-spin' : ''), el('span', '', label))
+      if (!open) { wasOpen = false; return host.replaceChildren(pill) }
+
+      const o = overview(rows, actions)
       const head = el('div', 'dsuk-head')
       head.append(icon('up'), el('span', '', 'Plugin updates'), el('span', 'dsuk-count', String(rows.size)))
-      const bar = headerActions(rows, actions)
-      const sharedRestart = bar.length > 0 && [...rows.values()].filter(r => r.phase === 'restart').length >= 2
-      const rowActions = { ...actions, sharedRestart }
-      const toolbar = bar.length ? Object.assign(el('div', 'dsuk-actions dsuk-bar-actions'), {}) : null
-      toolbar?.append(...bar)
-      host.replaceChildren(head, ...(toolbar ? [toolbar] : []), ...[...rows].map(([name, r]) => buildRow(name, r, rowActions)))
+      const close = button('', actions.toggle, 'ghost')
+      close.classList.add('dsuk-close')
+      close.setAttribute('aria-label', 'Collapse')
+      close.append(icon('chevron'))
+      head.append(close)
+      const summary = el('div', 'dsuk-summary')
+      summary.append(el('span', 'dsuk-note', o.text))
+      if (o.button) summary.append(o.button)
+      const panel = el('div', wasOpen ? 'dsuk-card' : 'dsuk-card dsuk-enter')
+      wasOpen = true
+      const list = el('div', 'dsuk-list')
+      list.append(...[...rows].map(([name, r]) => buildRow(name, r, actions)))
+      panel.append(head, summary, list)
+      if (count(rows, 'idle') >= 2 && !count(rows, 'queued', 'running')) {
+        const foot = el('div', 'dsuk-foot')
+        foot.append(button('Hide for now', actions.dismissAll))
+        panel.append(foot)
+      }
+      host.replaceChildren(panel, pill)
     },
     destroy() { host?.remove(); host = null },
   }

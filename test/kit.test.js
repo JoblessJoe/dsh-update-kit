@@ -113,3 +113,47 @@ test('updateAll updates idle rows one after another and skips blocked ones', asy
   assert.deepEqual([...kit.rows.values()].map(r => r.phase), ['done', 'done', 'idle'])
   kit.destroy()
 })
+
+test('updateAll queues every waiting row, then installs them one after another', async () => {
+  const seenPhases = []
+  const { kit, drawn } = setup({ a: found(), b: found() }, { update: async (n) => { seenPhases.push([...kit.rows.values()].map(r => r.phase).join('/')); return { ok: true, restart: false } } })
+  kit.names.add('a'); kit.names.add('b')
+  await kit.check()
+  await drawn.at(-1).updateAll()
+  assert.deepEqual(seenPhases, ['running/queued', 'done/running'])
+  assert.equal(drawn.at(-1).open, true)
+  kit.destroy()
+})
+
+test('a plugin that reloads mid-update keeps its row; an idle row goes away', async () => {
+  const { kit, drawn } = setup({ a: found(), b: found() }, { update: async () => ({ ok: true, restart: false }) })
+  kit.names.add('a'); kit.names.add('b')
+  await kit.check()
+  await drawn.at(-1).update('a')
+  kit.remove('a'); kit.remove('b')
+  assert.deepEqual([...kit.rows.keys()], ['a'])
+  kit.destroy()
+})
+
+test('the panel starts closed, toggles, and opens itself when a restart is needed', async () => {
+  const { kit, drawn } = setup({ a: found() }, { update: async () => ({ ok: true, restart: true }) })
+  kit.names.add('a')
+  await kit.check()
+  assert.equal(drawn.at(-1).open, false)
+  drawn.at(-1).toggle()
+  assert.equal(drawn.at(-1).open, true)
+  drawn.at(-1).toggle()
+  await drawn.at(-1).update('a')
+  assert.equal(drawn.at(-1).open, true)
+  kit.destroy()
+})
+
+test('dismissAll hides idle rows only, remembering their versions', async () => {
+  const { kit, drawn, dismissedPairs } = setup({ a: found(), b: found({ target: '5', newest: '5' }) })
+  kit.names.add('a'); kit.names.add('b')
+  await kit.check()
+  drawn.at(-1).dismissAll()
+  assert.deepEqual(dismissedPairs, [['a', '2'], ['b', '5']])
+  assert.equal(kit.rows.size, 0)
+  kit.destroy()
+})

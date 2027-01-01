@@ -41,6 +41,7 @@ npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
 ## How it works
 
 - **No third-party plugin needed.** It uses dsh's own plugin manager (`ctx.remote.pluginManager`): `listVersions` asks the registry the plugin was installed from, `updateBundle` installs in place. Same engine as dsh's Plugins page.
+- Shows as a small pill ("3 updates available") that expands into an overview with **Update all**, per-plugin **Update**, and a live queue. It opens itself only when a restart is needed.
 - Checks 3 s after load, then every 6 h. Only packages registered via `registerUpdateNotice` are shown, in one card shared by all plugins on the page.
 - Only stable, non-deprecated versions count. The newest version that is **compatible with the running dsh** is offered. If every newer version needs another dsh, the card says so and offers no button.
 - **Update all** appears when 2+ updates wait. **Later** hides that exact version; a newer release shows again.

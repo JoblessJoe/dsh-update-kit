@@ -1,12 +1,15 @@
 /**
  * dsh's own plugin manager (`ctx.remote.pluginManager`) as the update engine:
  * `listVersions` asks the registry the plugin was installed from, `updateBundle` installs in place.
- * `manager` is injectable for tests.
+ * `getManager` returns a LIVE plugin manager or null, and is asked on every call: the plugin that first
+ * registered may have been updated and unloaded since. Injectable for tests.
  */
-export function createApi(manager, newId = () => globalThis.crypto.randomUUID()) {
+export function createApi(getManager, newId = () => globalThis.crypto.randomUUID()) {
   return {
     /** Newest stable update for `name`: { installed, registry, target, blocked } or null when none/not updatable. */
     async latest(name) {
+      const manager = getManager()
+      if (!manager) return null
       const answer = await manager.listVersions(name, {})
       if (!answer.ok || answer.value.status !== 'listed') return null
       const { installed, registry, versions } = answer.value
@@ -17,6 +20,8 @@ export function createApi(manager, newId = () => globalThis.crypto.randomUUID())
     },
     /** Install `version` over the installed copy. Resolves { ok, restart, message }; never throws. */
     async update(name, version, registry) {
+      const manager = getManager()
+      if (!manager) return { ok: false, message: 'dsh is not ready, reload and try again' }
       try {
         const answer = await manager.updateBundle(name, version, { registry, requestId: newId() })
         if (!answer.ok) return { ok: false, message: answer.error.message }

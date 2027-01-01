@@ -2,18 +2,31 @@ const STYLE_ID = 'dsuk-style'
 
 // Uses dsh's own design tokens (--dsw-alias-*), so it follows light/dark themes. Fallbacks keep it usable standalone.
 const CSS = `
-.dsuk-card { --dsuk-line: color-mix(in srgb, var(--dsw-alias-label-primary, #888) 12%, transparent);
-  position: fixed; right: 16px; bottom: 16px; z-index: 9999; box-sizing: border-box; width: 348px; max-width: calc(100vw - 32px);
+.dsuk-root { --dsuk-line: color-mix(in srgb, var(--dsw-alias-label-primary, #888) 12%, transparent);
+  position: fixed; right: 16px; bottom: 16px; z-index: 9999;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.dsuk-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 550;
+  color: var(--dsw-alias-label-primary, #111); background: var(--dsw-alias-bg-base, #fff); border: 1px solid var(--dsuk-line); cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0,0,0,.16); transition: background 120ms ease; }
+.dsuk-pill:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12)); }
+.dsuk-pill:focus-visible { outline: 2px solid var(--dsw-alias-label-secondary, #666); outline-offset: 2px; }
+.dsuk-card { box-sizing: border-box; width: 348px; max-width: calc(100vw - 32px);
   max-height: min(60vh, 520px); overflow: auto; padding: 6px; border-radius: 16px; font: 13px/1.4 inherit; font-family: inherit;
   color: var(--dsw-alias-label-primary, #111); background: var(--dsw-alias-bg-base, #fff);
   border: 1px solid var(--dsuk-line); box-shadow: 0 12px 40px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.08);
-  animation: dsuk-in 220ms cubic-bezier(.2,.8,.2,1); }
+  }
+.dsuk-enter { animation: dsuk-in 220ms cubic-bezier(.2,.8,.2,1); }
 @keyframes dsuk-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
-@media (prefers-reduced-motion: reduce) { .dsuk-card, .dsuk-spin, .dsuk-bar::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dsuk-enter, .dsuk-spin, .dsuk-bar::after { animation: none !important; } }
 .dsuk-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px; font-weight: 600; font-size: 13px; }
 .dsuk-head svg { flex: none; color: var(--dsw-alias-label-secondary, #666); }
 .dsuk-count { margin-left: auto; min-width: 18px; padding: 0 6px; border-radius: 9px; text-align: center; font-size: 11.5px; font-weight: 600;
   background: var(--dsw-alias-bg-skeleton, rgba(127,127,127,.15)); color: var(--dsw-alias-label-secondary, #666); }
+.dsuk-close { margin-left: 4px; padding: 4px 6px; }
+.dsuk-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 10px 10px; min-height: 28px; }
+.dsuk-summary .dsuk-note { white-space: normal; }
+.dsuk-list { border-top: 1px solid var(--dsuk-line); }
+.dsuk-foot { display: flex; justify-content: center; padding: 6px 0 2px; border-top: 1px solid var(--dsuk-line); }
 .dsuk-row { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; }
 .dsuk-row + .dsuk-row { border-top: 1px solid var(--dsuk-line); border-radius: 0; }
 .dsuk-main { display: flex; align-items: center; gap: 10px; min-width: 0; }

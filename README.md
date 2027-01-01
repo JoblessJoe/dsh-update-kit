@@ -26,7 +26,17 @@ npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
    }
    ```
 
-3. Bundle it into `lib/client.js` (esbuild does this for a dev dependency). Users need nothing extra.
+3. **Restart button:** in the plugin's *host* `apply(ctx)` add the restart route (the first plugin that loads claims it, the others skip):
+
+   ```js
+   import { registerUpdateHost } from 'dsh-update-kit/host'
+
+   export function apply(ctx) {
+     ctx.effect(() => registerUpdateHost(ctx), 'your-plugin: update restart route')
+   }
+   ```
+
+4. Bundle it into `lib/client.js` (esbuild does this for a dev dependency). Users need nothing extra.
 
 ## How it works
 
@@ -34,7 +44,8 @@ npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
 - Checks 3 s after load, then every 6 h. Only packages registered via `registerUpdateNotice` are shown, in one card shared by all plugins on the page.
 - Only stable, non-deprecated versions count. The newest version that is **compatible with the running dsh** is offered. If every newer version needs another dsh, the card says so and offers no button.
 - **Later** hides that exact version; a newer release shows again.
-- After an update dsh hot-reloads it: press **Reload** to load the new UI. If dsh reports `restart-required`, the card says "restart dsh to apply".
+- After an update dsh hot-loads it: press **Reload** to use the new UI. If dsh reports `restart-required`, the card prompts **Restart now**. The restart goes through the route from step 3: a systemd unit is restarted with `systemd-run`, otherwise dsh re-executes itself in place (Linux/macOS). The page reloads once dsh is back. One restart applies every waiting update.
+- No restart route (step 3 skipped, desktop app, Windows, `--port 0`): the card tells the user to restart dsh themselves.
 - Not updatable (linked, local or Git installs) or the check fails: the kit stays silent.
 
 ## Limits
@@ -42,6 +53,7 @@ npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
 - Updates plugins installed from an npm registry. Git-installed copies need a commit-pinned spec and are not handled yet.
 - Bundled, so a kit fix reaches users only when the plugin is rebuilt and republished.
 - No per-step install progress, only "updating…".
+- The in-place restart is abrupt (no graceful session shutdown); systemd restarts are clean.
 
 ## Develop
 

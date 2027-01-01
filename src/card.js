@@ -1,49 +1,78 @@
-const LINE = 'var(--dsw-alias-line-primary,#444)'
-const el = (tag, css, text) => {
+import { ensureCardStyles } from './css.js'
+import { icon } from './icons.js'
+
+const el = (tag, cls, text) => {
   const e = document.createElement(tag)
-  if (css) e.style.cssText = css
+  if (cls) e.className = cls
   if (text !== undefined) e.textContent = text
   return e
 }
-const button = (label, onClick, primary) => {
-  const b = el('button', `border:1px solid ${LINE};border-radius:8px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;color:inherit;background:${primary ? 'var(--dsw-alias-interactive-bg-hover,#333)' : 'transparent'}`, label)
+const button = (label, onClick, kind = 'ghost') => {
+  const b = el('button', `dsuk-btn dsuk-${kind}`, label)
   b.type = 'button'
   b.onclick = onClick
   return b
 }
-const label = (name, r) => r.phase === 'done' ? `${name} ${r.from} ✓` : r.blocked ? `${name} ${r.from}: ${r.newest} needs another dsh version` : `${name} ${r.from} → ${r.to}`
-const note = (text) => el('span', 'opacity:.7;font-size:12px;white-space:nowrap', text)
+const sub = (...parts) => {
+  const s = el('span', 'dsuk-sub')
+  for (const p of parts) s.append(typeof p === 'string' ? p : Object.assign(el('b'), { textContent: p.b }))
+  return s
+}
 
-function actions(name, r, { update, dismiss }) {
-  if (r.phase === 'idle' && r.blocked) return [button('Later', () => dismiss(name))]
-  if (r.phase === 'idle') return [button('Later', () => dismiss(name)), button('Update', () => update(name), true)]
-  if (r.phase === 'running') return [note('updating…')]
-  if (r.phase === 'error') return [button('Retry', () => update(name), true)]
-  if (r.restart) return [note('restart dsh to apply')]
-  return [button('Reload', () => location.reload(), true)]
+/** What a row shows: [icon name + tone, sub line, footer element(s)]. Pure view logic per phase. */
+function describe(name, r, a) {
+  const later = button('Later', () => a.dismiss(name))
+  switch (r.phase) {
+    case 'running': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Updating…'), bar: true }
+    case 'restarting': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Restarting dsh…'), bar: true }
+    case 'error': return { icon: ['error', 'dsuk-err'], sub: sub(r.msg), foot: [later, button('Retry', () => a.update(name), 'primary')] }
+    case 'done': return { icon: ['check', 'dsuk-ok'], sub: sub('Updated to ', { b: r.from }, '. Reload to use it.'), foot: [button('Reload', a.reload, 'primary')] }
+    case 'restart': return {
+      icon: ['restart', 'dsuk-warn'], sub: sub('Updated to ', { b: r.from }, '. ', r.msg || 'Restart dsh to apply it.'),
+      foot: r.canRestart
+        ? [button('Restart now', a.restartNow, 'primary')]
+        : [el('span', 'dsuk-note', 'Restart dsh yourself to apply this update.')],
+    }
+    default:
+      if (r.blocked) return { icon: ['warn', 'dsuk-warn'], sub: sub('Version ', { b: r.newest }, ' needs a different dsh'), foot: [later] }
+      return { icon: ['up', ''], sub: sub({ b: r.from }, ' → ', { b: r.to }), foot: [later, button('Update', () => a.update(name), 'primary')] }
+  }
+}
+
+function buildRow(name, r, a) {
+  const d = describe(name, r, a)
+  const row = el('div', 'dsuk-row')
+  const main = el('div', 'dsuk-main')
+  const ic = el('span', `dsuk-icon ${d.icon[1] ?? ''}`)
+  ic.append(icon(d.icon[0], d.icon[2]))
+  const title = el('span', 'dsuk-name', name)
+  title.title = name
+  const text = el('div', 'dsuk-text')
+  text.append(title, d.sub)
+  main.append(ic, text)
+  row.append(main)
+  if (d.bar) row.append(el('div', 'dsuk-bar'))
+  if (d.foot) { const f = el('div', 'dsuk-actions'); f.append(...d.foot); row.append(f) }
+  return row
 }
 
 /** The floating card. One instance per page, shared by every plugin using the kit. */
 export function createCard() {
   let host = null
   return {
-    render({ rows, update, dismiss }) {
+    render({ rows, ...actions }) {
       if (rows.size === 0) { host?.remove(); host = null; return }
       if (!host) {
-        host = el('div', `position:fixed;right:16px;bottom:16px;z-index:9999;width:320px;max-width:calc(100vw - 32px);max-height:50vh;overflow:auto;padding:10px 12px;border-radius:12px;font-size:13px;color:var(--dsw-alias-label-primary,#eee);background:var(--dsw-specific-sidebar-fill,#1c1c1c);border:1px solid ${LINE};box-shadow:0 6px 24px #0006`)
+        ensureCardStyles()
+        host = el('div', 'dsuk-card')
         host.setAttribute('role', 'status')
+        host.setAttribute('aria-live', 'polite')
         host.dataset.dshUpdateKit = ''
         document.body.appendChild(host)
       }
-      host.replaceChildren(el('div', 'font-weight:600;margin-bottom:6px', 'Plugin updates'))
-      for (const [name, r] of rows) {
-        const text = el('div', 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', label(name, r))
-        text.title = name
-        const line = el('div', 'display:flex;align-items:center;gap:8px;padding:4px 0')
-        line.append(text, ...actions(name, r, { update, dismiss }))
-        host.append(line)
-        if (r.phase === 'error') host.append(el('div', 'color:var(--dsw-alias-state-error-primary,#d33);font-size:12px;padding-bottom:4px', r.msg))
-      }
+      const head = el('div', 'dsuk-head')
+      head.append(icon('up'), el('span', '', 'Plugin updates'), el('span', 'dsuk-count', String(rows.size)))
+      host.replaceChildren(head, ...[...rows].map(([name, r]) => buildRow(name, r, actions)))
     },
     destroy() { host?.remove(); host = null },
   }

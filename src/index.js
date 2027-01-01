@@ -3,6 +3,7 @@ import { createCard } from './card.js'
 import { GLOBAL_KEY } from './constants.js'
 import { createDismissed } from './dismissed.js'
 import { createKit } from './kit.js'
+import { createRestart } from './restart.js'
 
 /**
  * Watch `packageName` for updates. Call inside `ctx.effect(() => registerUpdateNotice(ctx, 'my-plugin'), '...')`
@@ -12,7 +13,7 @@ import { createKit } from './kit.js'
 export function registerUpdateNotice(ctx, packageName) {
   const manager = ctx?.remote?.pluginManager
   if (typeof document === 'undefined' || !manager) return () => {}
-  const kit = (window[GLOBAL_KEY] ??= createKit({ api: createApi(manager), dismissed: createDismissed(), view: createCard() }))
+  const kit = (window[GLOBAL_KEY] ??= createKit({ api: createApi(manager), restart: createRestart(), dismissed: createDismissed(), view: createCard() }))
   kit.add(packageName)
   return () => {
     kit.remove(packageName)

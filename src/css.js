@@ -1,0 +1,54 @@
+const STYLE_ID = 'dsuk-style'
+
+// Uses dsh's own design tokens (--dsw-alias-*), so it follows light/dark themes. Fallbacks keep it usable standalone.
+const CSS = `
+.dsuk-card { --dsuk-line: color-mix(in srgb, var(--dsw-alias-label-primary, #888) 12%, transparent);
+  position: fixed; right: 16px; bottom: 16px; z-index: 9999; box-sizing: border-box; width: 348px; max-width: calc(100vw - 32px);
+  max-height: min(60vh, 520px); overflow: auto; padding: 6px; border-radius: 16px; font: 13px/1.4 inherit; font-family: inherit;
+  color: var(--dsw-alias-label-primary, #111); background: var(--dsw-alias-bg-base, #fff);
+  border: 1px solid var(--dsuk-line); box-shadow: 0 12px 40px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.08);
+  animation: dsuk-in 220ms cubic-bezier(.2,.8,.2,1); }
+@keyframes dsuk-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .dsuk-card, .dsuk-spin, .dsuk-bar::after { animation: none !important; } }
+.dsuk-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px; font-weight: 600; font-size: 13px; }
+.dsuk-head svg { flex: none; color: var(--dsw-alias-label-secondary, #666); }
+.dsuk-count { margin-left: auto; min-width: 18px; padding: 0 6px; border-radius: 9px; text-align: center; font-size: 11.5px; font-weight: 600;
+  background: var(--dsw-alias-bg-skeleton, rgba(127,127,127,.15)); color: var(--dsw-alias-label-secondary, #666); }
+.dsuk-row { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; }
+.dsuk-row + .dsuk-row { border-top: 1px solid var(--dsuk-line); border-radius: 0; }
+.dsuk-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dsuk-icon { flex: none; display: inline-flex; color: var(--dsw-alias-label-secondary, #666); }
+.dsuk-ok { color: var(--dsw-alias-state-success-primary, #1a9d55); }
+.dsuk-warn { color: var(--dsw-alias-state-warning-primary, #c77d0a); }
+.dsuk-err { color: var(--dsw-alias-state-error-primary, #d33); }
+.dsuk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dsuk-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsuk-sub { font-size: 12px; color: var(--dsw-alias-label-caption, #888); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsuk-sub b { font-weight: 550; color: var(--dsw-alias-label-secondary, #666); font-variant-numeric: tabular-nums; }
+.dsuk-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.dsuk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border-radius: 9px; border: 1px solid transparent;
+  font: inherit; font-size: 12.5px; font-weight: 550; line-height: 1.2; cursor: pointer; white-space: nowrap;
+  transition: background 120ms ease, opacity 120ms ease, color 120ms ease; }
+.dsuk-btn:focus-visible { outline: 2px solid var(--dsw-alias-label-secondary, #666); outline-offset: 2px; }
+.dsuk-btn:disabled { opacity: .4; cursor: default; }
+.dsuk-primary { background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-label-primary, #111)); color: var(--dsw-alias-label-primary-inverted, var(--dsw-alias-bg-base, #fff)); }
+.dsuk-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-label-primary, #111)); opacity: .88; }
+.dsuk-ghost { background: transparent; color: var(--dsw-alias-label-secondary, #666); }
+.dsuk-ghost:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12)); color: var(--dsw-alias-label-primary, #111); }
+.dsuk-bar { position: relative; height: 3px; border-radius: 2px; overflow: hidden; background: var(--dsw-alias-bg-skeleton, rgba(127,127,127,.15)); }
+.dsuk-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 38%; border-radius: 2px; background: var(--dsw-alias-label-primary, #111); opacity: .75;
+  animation: dsuk-slide 1.1s ease-in-out infinite; }
+@keyframes dsuk-slide { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+.dsuk-spin { animation: dsuk-rot 900ms linear infinite; }
+@keyframes dsuk-rot { to { transform: rotate(360deg); } }
+.dsuk-note { font-size: 12px; color: var(--dsw-alias-label-secondary, #666); }
+.dsuk-msg { font-size: 12px; color: var(--dsw-alias-state-error-primary, #d33); }
+`
+
+export function ensureCardStyles() {
+  if (document.getElementById(STYLE_ID)) return
+  const el = document.createElement('style')
+  el.id = STYLE_ID
+  el.textContent = CSS
+  document.head.appendChild(el)
+}

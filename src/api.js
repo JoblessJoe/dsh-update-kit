@@ -1,20 +1,32 @@
-import { API_BASE } from './constants.js'
-
-/** Thin client for dshmarket's update API v1. `fetchFn` is injectable for tests. */
-export function createApi(fetchFn = (...a) => fetch(...a)) {
-  const call = async (path, init = {}) => {
-    const res = await fetchFn(API_BASE + path, { headers: { accept: 'application/json' }, ...init })
-    if (!res.ok) throw new Error(String(res.status))
-    return res.json()
-  }
-  const post = (path, body) =>
-    call(path, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  const op = (d) => d.operation ?? d
+/**
+ * dsh's own plugin manager (`ctx.remote.pluginManager`) as the update engine:
+ * `listVersions` asks the registry the plugin was installed from, `updateBundle` installs in place.
+ * `manager` is injectable for tests.
+ */
+export function createApi(manager, newId = () => globalThis.crypto.randomUUID()) {
   return {
-    capabilities: () => call('/capabilities'),
-    summary: async () => (await call('/updates/summary')).packages ?? [],
-    startUpdate: async (packageName) => op(await post('/updates', { packageName })).operationId,
-    operation: async (id) => op(await call('/operations?operationId=' + encodeURIComponent(id))),
-    restart: () => post('/restart', {}),
+    /** Newest stable update for `name`: { installed, registry, target, blocked } or null when none/not updatable. */
+    async latest(name) {
+      const answer = await manager.listVersions(name, {})
+      if (!answer.ok || answer.value.status !== 'listed') return null
+      const { installed, registry, versions } = answer.value
+      const stable = versions.filter(v => !v.prerelease && v.bundle && !v.deprecated)
+      if (stable.length === 0) return null
+      const usable = stable.find(v => !v.incompatible)
+      return { installed, registry, target: usable?.version ?? null, newest: stable[0].version, blocked: usable === undefined }
+    },
+    /** Install `version` over the installed copy. Resolves { ok, restart, message }; never throws. */
+    async update(name, version, registry) {
+      try {
+        const answer = await manager.updateBundle(name, version, { registry, requestId: newId() })
+        if (!answer.ok) return { ok: false, message: answer.error.message }
+        const { step, result } = answer.value
+        const failed = result.application === 'failed' || result.application === 'cancelled'
+        if (step !== 'install' || failed) return { ok: false, message: `Update ${result.application ?? 'failed'} (${step})` }
+        return { ok: true, restart: result.application === 'restart-required' }
+      } catch (e) {
+        return { ok: false, message: `Update failed (${e.message})` }
+      }
+    },
   }
 }

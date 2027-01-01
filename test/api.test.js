@@ -2,27 +2,43 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createApi } from '../src/api.js'
 
-const reply = (body, ok = true) => async () => ({ ok, status: ok ? 200 : 401, json: async () => body })
+const listed = (versions) => ({ listVersions: async () => ({ ok: true, value: { status: 'listed', installed: '1.0.0', registry: 'r', versions } }) })
+const v = (version, extra = {}) => ({ version, prerelease: false, bundle: true, tags: [], ...extra })
 
-test('summary returns the package list, empty when absent', async () => {
-  assert.deepEqual(await createApi(reply({ packages: [{ name: 'a' }] })).summary(), [{ name: 'a' }])
-  assert.deepEqual(await createApi(reply({})).summary(), [])
+test('latest picks the newest stable compatible version', async () => {
+  const api = createApi(listed([v('3.0.0-rc.1', { prerelease: true }), v('2.0.0', { incompatible: {} }), v('1.5.0'), v('1.2.0')]))
+  assert.deepEqual(await api.latest('p'), { installed: '1.0.0', registry: 'r', target: '1.5.0', newest: '2.0.0', blocked: false })
 })
 
-test('non-2xx throws with the status', async () => {
-  await assert.rejects(createApi(reply({}, false)).capabilities(), /401/)
+test('latest is blocked when every newer version is incompatible', async () => {
+  const r = await createApi(listed([v('2.0.0', { incompatible: {} })])).latest('p')
+  assert.deepEqual([r.target, r.newest, r.blocked], [null, '2.0.0', true])
 })
 
-test('startUpdate posts the package and unwraps operationId', async () => {
-  let seen
-  const api = createApi(async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ operation: { operationId: 'x-1' } }) } })
-  assert.equal(await api.startUpdate('p'), 'x-1')
-  assert.equal(seen.url, '/dsh-market/api/v1/updates')
-  assert.equal(seen.init.method, 'POST')
-  assert.deepEqual(JSON.parse(seen.init.body), { packageName: 'p' })
+test('latest skips deprecated and non-bundle versions, and refusals', async () => {
+  assert.equal(await createApi(listed([v('2.0.0', { deprecated: 'x' }), v('1.1.0', { bundle: false })])).latest('p'), null)
+  assert.equal(await createApi({ listVersions: async () => ({ ok: true, value: { status: 'refused' } }) }).latest('p'), null)
+  assert.equal(await createApi({ listVersions: async () => ({ ok: false, error: { message: 'x' } }) }).latest('p'), null)
 })
 
-test('operation accepts wrapped and bare responses', async () => {
-  assert.equal((await createApi(reply({ operation: { state: 'running' } })).operation('i')).state, 'running')
-  assert.equal((await createApi(reply({ state: 'queued' })).operation('i')).state, 'queued')
+const manager = (answer) => ({ updateBundle: async (...args) => { manager.args = args; return answer } })
+
+test('update passes version, registry and a request id', async () => {
+  const m = manager({ ok: true, value: { step: 'install', result: { application: 'applied' } } })
+  assert.deepEqual(await createApi(m, () => 'rid').update('p', '1.5.0', 'reg'), { ok: true, restart: false })
+  assert.deepEqual(manager.args, ['p', '1.5.0', { registry: 'reg', requestId: 'rid' }])
+})
+
+test('restart-required is reported', async () => {
+  const m = manager({ ok: true, value: { step: 'install', result: { application: 'restart-required' } } })
+  assert.equal((await createApi(m).update('p', '2', null)).restart, true)
+})
+
+test('failed, wrong step, refused and thrown all give ok:false', async () => {
+  const failed = manager({ ok: true, value: { step: 'install', result: { application: 'failed' } } })
+  const restored = manager({ ok: true, value: { step: 'restore', result: { application: 'applied' } } })
+  const refused = manager({ ok: false, error: { message: 'nope' } })
+  const thrown = { updateBundle: async () => { throw new Error('boom') } }
+  for (const m of [failed, restored, refused, thrown]) assert.equal((await createApi(m).update('p', '2', null)).ok, false)
+  assert.equal((await createApi(refused).update('p', '2', null)).message, 'nope')
 })

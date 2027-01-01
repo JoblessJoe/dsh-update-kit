@@ -2,39 +2,46 @@
 
 One shared "plugin update available" card for DeepSeek Harness (dsh) plugins.
 
-When a plugin that bundles the kit is outdated, a small card appears bottom-right with **Update** and **Later**. Update installs through dshmarket, shows progress, then offers **Restart** or **Reload**. Every plugin on the page shares one card.
+When a plugin that bundles the kit is outdated, a small card appears bottom-right with **Update** and **Later**. Update installs through dsh's built-in plugin manager, then offers **Reload**. Every plugin on the page shares one card. It also tells you when a newer version needs a different dsh.
 
 ## Use it
 
 ```sh
-npm i -D dsh-update-kit
+npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
 ```
 
-In your plugin's client `apply(ctx)`:
+1. In the plugin's client entry, inject dsh's remote services:
 
-```js
-import { registerUpdateNotice } from 'dsh-update-kit'
+   ```js
+   export const inject = [/* your services */, 'remote', 'remote:pluginManager']
+   ```
 
-export function apply(ctx) {
-  ctx.effect(() => registerUpdateNotice('your-package-name'), 'your-plugin: update notice')
-}
-```
+2. In `apply(ctx)`:
 
-Bundle it into `lib/client.js` (esbuild does this by default for a dev dependency). Users then need nothing extra, except dshmarket.
+   ```js
+   import { registerUpdateNotice } from 'dsh-update-kit'
+
+   export function apply(ctx) {
+     ctx.effect(() => registerUpdateNotice(ctx, 'your-package-name'), 'your-plugin: update notice')
+   }
+   ```
+
+3. Bundle it into `lib/client.js` (esbuild does this for a dev dependency). Users need nothing extra.
 
 ## How it works
 
-- Talks only to dshmarket's public [update API v1](https://dshmarket.com) (`/dsh-market/api/v1`): `capabilities`, `updates/summary`, `updates`, `operations`, `restart`.
-- Checks 3 s after load, then every 6 h. Only packages registered via `registerUpdateNotice` are shown.
+- **No third-party plugin needed.** It uses dsh's own plugin manager (`ctx.remote.pluginManager`): `listVersions` asks the registry the plugin was installed from, `updateBundle` installs in place. Same engine as dsh's Plugins page.
+- Checks 3 s after load, then every 6 h. Only packages registered via `registerUpdateNotice` are shown, in one card shared by all plugins on the page.
+- Only stable, non-deprecated versions count. The newest version that is **compatible with the running dsh** is offered. If every newer version needs another dsh, the card says so and offers no button.
 - **Later** hides that exact version; a newer release shows again.
-- Restart is offered only if dshmarket reports it as supported; otherwise the card says "restart dsh".
-- **No dshmarket, not signed in, or offline: the kit stays silent.** It never shows an error for a failed check.
+- After an update dsh hot-reloads it: press **Reload** to load the new UI. If dsh reports `restart-required`, the card says "restart dsh to apply".
+- Not updatable (linked, local or Git installs) or the check fails: the kit stays silent.
 
 ## Limits
 
-- Needs dshmarket installed (its update API is marked beta).
+- Updates plugins installed from an npm registry. Git-installed copies need a commit-pinned spec and are not handled yet.
 - Bundled, so a kit fix reaches users only when the plugin is rebuilt and republished.
-- It does not yet warn that a plugin is incompatible with the running dsh version.
+- No per-step install progress, only "updating…".
 
 ## Develop
 

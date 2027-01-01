@@ -5,13 +5,14 @@ import { createDismissed } from './dismissed.js'
 import { createKit } from './kit.js'
 
 /**
- * Watch `packageName` for updates. Call inside `ctx.effect(() => registerUpdateNotice('my-plugin'), '...')`;
- * returns the disposer. All plugins on the page share one card.
+ * Watch `packageName` for updates. Call inside `ctx.effect(() => registerUpdateNotice(ctx, 'my-plugin'), '...')`
+ * (the plugin's client must inject `remote` and `remote:pluginManager`); returns the disposer.
+ * All plugins on the page share one card.
  */
-export function registerUpdateNotice(packageName) {
-  if (typeof document === 'undefined') return () => {}
-  const api = createApi()
-  const kit = (window[GLOBAL_KEY] ??= createKit({ api, dismissed: createDismissed(), view: createCard(api) }))
+export function registerUpdateNotice(ctx, packageName) {
+  const manager = ctx?.remote?.pluginManager
+  if (typeof document === 'undefined' || !manager) return () => {}
+  const kit = (window[GLOBAL_KEY] ??= createKit({ api: createApi(manager), dismissed: createDismissed(), view: createCard() }))
   kit.add(packageName)
   return () => {
     kit.remove(packageName)

@@ -1,5 +1,4 @@
 import { CHECK_EVERY_MS, FIRST_CHECK_MS } from './constants.js'
-import { runUpdate } from './runUpdate.js'
 
 /**
  * Shared state for all plugins that bundle the kit: which packages to watch,
@@ -7,34 +6,42 @@ import { runUpdate } from './runUpdate.js'
  */
 export function createKit({ api, dismissed, view }) {
   const names = new Set()
-  const rows = new Map() // name -> { from, to, phase: idle|running|done|error, pct, msg, restart, refresh }
-  let caps = null
+  const rows = new Map() // name -> { from, to, newest, registry, blocked, phase: idle|running|done|error, msg, restart }
   let timer = 0
   let dead = false
 
-  const render = () => { if (!dead) view.render({ rows, caps, update, dismiss }) }
+  const render = () => { if (!dead) view.render({ rows, update, dismiss }) }
   const schedule = (ms) => { if (!dead) { clearTimeout(timer); timer = setTimeout(check, ms) } }
+
+  async function checkOne(name) {
+    const row = rows.get(name)
+    if (row && row.phase !== 'idle') return
+    const found = await api.latest(name).catch(() => null)
+    if (!found) return rows.delete(name)
+    const shown = found.target ?? found.newest
+    if (dismissed.has(name, shown)) return rows.delete(name)
+    rows.set(name, { from: found.installed, to: found.target, newest: found.newest, registry: found.registry, blocked: found.blocked, phase: 'idle' })
+  }
 
   async function check() {
     if (dead) return
-    try {
-      caps ??= await api.capabilities()
-      for (const p of await api.summary()) {
-        if (!names.has(p.name) || dismissed.has(p.name, p.latestVersion) || rows.has(p.name)) continue
-        rows.set(p.name, { from: p.installedVersion, to: p.latestVersion, phase: 'idle' })
-      }
-    } catch { /* no dshmarket, not signed in, offline: stay silent */ }
+    for (const name of [...names]) await checkOne(name)
     render()
     schedule(CHECK_EVERY_MS)
   }
 
-  function update(name) {
+  async function update(name) {
     const row = rows.get(name)
-    if (row && row.phase !== 'running') return runUpdate(api, name, row, render)
+    if (!row || row.phase === 'running' || row.blocked) return
+    Object.assign(row, { phase: 'running', msg: '' }); render()
+    const result = await api.update(name, row.to, row.registry)
+    Object.assign(row, result.ok ? { phase: 'done', from: row.to, restart: result.restart } : { phase: 'error', msg: result.message })
+    render()
   }
 
   function dismiss(name) {
-    dismissed.add(name, rows.get(name).to)
+    const row = rows.get(name)
+    dismissed.add(name, row.to ?? row.newest)
     rows.delete(name)
     render()
   }
@@ -42,7 +49,7 @@ export function createKit({ api, dismissed, view }) {
   return {
     names, rows, check, render,
     add(name) { names.add(name); schedule(FIRST_CHECK_MS) },
-    remove(name) { names.delete(name); for (const n of [...rows.keys()]) if (!names.has(n)) rows.delete(n); render() },
+    remove(name) { names.delete(name); rows.delete(name); render() },
     destroy() { dead = true; clearTimeout(timer); view.destroy() },
   }
 }

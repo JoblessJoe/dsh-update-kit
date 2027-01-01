@@ -36,7 +36,7 @@ export function createKit({ api, restart, dismissed, view, reload = () => locati
     Object.assign(row, { phase: 'running', msg: '' }); render()
     const result = await api.update(name, row.to, row.registry)
     if (!result.ok) Object.assign(row, { phase: 'error', msg: result.message })
-    else Object.assign(row, { from: row.to, phase: result.restart ? 'restart' : 'done', canRestart: await restart.supported() })
+    else Object.assign(row, { from: row.to, phase: result.restart ? 'restart' : 'done', canRestart: result.restart && await restart.supported() })
     render()
   }
 
@@ -47,12 +47,12 @@ export function createKit({ api, restart, dismissed, view, reload = () => locati
 
   /** One restart applies every pending update, so every waiting row moves together. */
   async function restartNow() {
-    const waiting = [...rows.values()].filter(r => r.phase === 'restart' || r.phase === 'done')
-    for (const r of waiting) Object.assign(r, { was: r.phase, phase: 'restarting', msg: '' })
+    const waiting = [...rows.values()].filter(r => r.phase === 'restart')
+    for (const r of waiting) Object.assign(r, { phase: 'restarting', msg: '' })
     render()
     const result = await restart.run()
     if (result.ok) return reload()
-    for (const r of waiting) Object.assign(r, { phase: r.was, msg: result.message })
+    for (const r of waiting) Object.assign(r, { phase: 'restart', msg: result.message })
     render()
   }
 

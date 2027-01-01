@@ -26,10 +26,12 @@ function describe(name, r, a) {
     case 'running': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Updating…'), bar: true }
     case 'restarting': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Restarting dsh…'), bar: true }
     case 'error': return { icon: ['error', 'dsuk-err'], sub: sub(r.msg), foot: [later, button('Retry', () => a.update(name), 'primary')] }
-    case 'done': return { icon: ['check', 'dsuk-ok'], sub: sub('Updated to ', { b: r.from }, '. Reload to use it.'), foot: [button('Reload', a.reload, 'primary')] }
+    case 'done': return { icon: ['check', 'dsuk-ok'], sub: sub('Updated to ', { b: r.from }, '. Reload to use it, or restart dsh.'), // dsh hot-loaded it: Reload shows the new UI. Restart is there too for changes that only a fresh process picks up.
+      foot: [...(r.canRestart ? [button('Restart dsh', a.restartNow, 'ghost')] : []), button('Reload', a.reload, 'primary')] }
     case 'restart': return {
       icon: ['restart', 'dsuk-warn'], sub: sub('Updated to ', { b: r.from }, '. ', r.msg || 'Restart dsh to apply it.'),
-      foot: r.canRestart
+      // With several waiting, one shared button in the header restarts for all of them.
+      foot: a.sharedRestart ? undefined : r.canRestart
         ? [button('Restart now', a.restartNow, 'primary')]
         : [el('span', 'dsuk-note', 'Restart dsh yourself to apply this update.')],
     }
@@ -56,6 +58,17 @@ function buildRow(name, r, a) {
   return row
 }
 
+/** Header buttons: one Update all when 2+ updates wait, one shared Restart now when 2+ wait for a restart. */
+function headerActions(rows, a) {
+  const all = [...rows.values()]
+  const idle = all.filter(r => r.phase === 'idle' && !r.blocked).length
+  const restartable = all.filter(r => r.phase === 'restart')
+  const out = []
+  if (idle >= 2) out.push(button('Update all', a.updateAll, 'primary'))
+  if (restartable.length >= 2 && restartable.every(r => r.canRestart)) out.push(button('Restart now', a.restartNow, 'primary'))
+  return out
+}
+
 /** The floating card. One instance per page, shared by every plugin using the kit. */
 export function createCard() {
   let host = null
@@ -72,7 +85,12 @@ export function createCard() {
       }
       const head = el('div', 'dsuk-head')
       head.append(icon('up'), el('span', '', 'Plugin updates'), el('span', 'dsuk-count', String(rows.size)))
-      host.replaceChildren(head, ...[...rows].map(([name, r]) => buildRow(name, r, actions)))
+      const bar = headerActions(rows, actions)
+      const sharedRestart = bar.length > 0 && [...rows.values()].filter(r => r.phase === 'restart').length >= 2
+      const rowActions = { ...actions, sharedRestart }
+      const toolbar = bar.length ? Object.assign(el('div', 'dsuk-actions dsuk-bar-actions'), {}) : null
+      toolbar?.append(...bar)
+      host.replaceChildren(head, ...(toolbar ? [toolbar] : []), ...[...rows].map(([name, r]) => buildRow(name, r, rowActions)))
     },
     destroy() { host?.remove(); host = null },
   }

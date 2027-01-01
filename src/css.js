@@ -35,6 +35,7 @@ const CSS = `
 .dsuk-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-label-primary, #111)); opacity: .88; }
 .dsuk-ghost { background: transparent; color: var(--dsw-alias-label-secondary, #666); }
 .dsuk-ghost:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12)); color: var(--dsw-alias-label-primary, #111); }
+.dsuk-bar-actions { padding: 0 10px 8px; }
 .dsuk-bar { position: relative; height: 3px; border-radius: 2px; overflow: hidden; background: var(--dsw-alias-bg-skeleton, rgba(127,127,127,.15)); }
 .dsuk-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 38%; border-radius: 2px; background: var(--dsw-alias-label-primary, #111); opacity: .75;
   animation: dsuk-slide 1.1s ease-in-out infinite; }

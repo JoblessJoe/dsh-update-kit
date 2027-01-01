@@ -1,6 +1,6 @@
 {
   "name": "dsh-update-kit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One shared \"plugin update available\" card for DeepSeek Harness (dsh) plugins. Bundle it into your plugin: outdated plugins get an Update button that installs through dsh's built-in plugin manager.",
   "homepage": "https://github.com/JoblessJoe/dsh-update-kit#readme",
   "repository": {

@@ -99,3 +99,17 @@ test('a failed restart returns rows to the prompt with the reason', async () => 
   assert.deepEqual([kit.rows.get('a').phase, kit.rows.get('a').msg], ['restart', 'nope'])
   kit.destroy()
 })
+
+test('updateAll updates idle rows one after another and skips blocked ones', async () => {
+  const order = []
+  let active = 0, overlap = false
+  const update = async (n) => { order.push(n); if (++active > 1) overlap = true; await new Promise(r => setTimeout(r, 5)); active--; return { ok: true, restart: false } }
+  const { kit, drawn } = setup({ a: found(), b: found(), c: found({ target: null, newest: '3', blocked: true }) }, { update })
+  for (const n of ['a', 'b', 'c']) kit.names.add(n)
+  await kit.check()
+  await drawn.at(-1).updateAll()
+  assert.deepEqual(order, ['a', 'b'])
+  assert.equal(overlap, false)
+  assert.deepEqual([...kit.rows.values()].map(r => r.phase), ['done', 'done', 'idle'])
+  kit.destroy()
+})

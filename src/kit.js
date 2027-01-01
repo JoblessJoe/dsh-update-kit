@@ -10,7 +10,7 @@ export function createKit({ api, restart, dismissed, view, reload = () => locati
   let timer = 0
   let dead = false
 
-  const render = () => { if (!dead) view.render({ rows, update, dismiss, restartNow, reload }) }
+  const render = () => { if (!dead) view.render({ rows, update, updateAll, dismiss, restartNow, reload }) }
   const schedule = (ms) => { if (!dead) { clearTimeout(timer); timer = setTimeout(check, ms) } }
 
   async function checkOne(name) {
@@ -36,18 +36,23 @@ export function createKit({ api, restart, dismissed, view, reload = () => locati
     Object.assign(row, { phase: 'running', msg: '' }); render()
     const result = await api.update(name, row.to, row.registry)
     if (!result.ok) Object.assign(row, { phase: 'error', msg: result.message })
-    else Object.assign(row, { from: row.to, phase: result.restart ? 'restart' : 'done', canRestart: result.restart && await restart.supported() })
+    else Object.assign(row, { from: row.to, phase: result.restart ? 'restart' : 'done', canRestart: await restart.supported() })
     render()
+  }
+
+  /** Update every waiting row, one after another (the plugin manager does one install at a time). */
+  async function updateAll() {
+    for (const [name, row] of [...rows]) if (row.phase === 'idle' && !row.blocked) await update(name)
   }
 
   /** One restart applies every pending update, so every waiting row moves together. */
   async function restartNow() {
-    const waiting = [...rows.values()].filter(r => r.phase === 'restart')
-    for (const r of waiting) Object.assign(r, { phase: 'restarting', msg: '' })
+    const waiting = [...rows.values()].filter(r => r.phase === 'restart' || r.phase === 'done')
+    for (const r of waiting) Object.assign(r, { was: r.phase, phase: 'restarting', msg: '' })
     render()
     const result = await restart.run()
     if (result.ok) return reload()
-    for (const r of waiting) Object.assign(r, { phase: 'restart', msg: result.message })
+    for (const r of waiting) Object.assign(r, { phase: r.was, msg: result.message })
     render()
   }
 

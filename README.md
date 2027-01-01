@@ -43,8 +43,8 @@ npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
 - **No third-party plugin needed.** It uses dsh's own plugin manager (`ctx.remote.pluginManager`): `listVersions` asks the registry the plugin was installed from, `updateBundle` installs in place. Same engine as dsh's Plugins page.
 - Checks 3 s after load, then every 6 h. Only packages registered via `registerUpdateNotice` are shown, in one card shared by all plugins on the page.
 - Only stable, non-deprecated versions count. The newest version that is **compatible with the running dsh** is offered. If every newer version needs another dsh, the card says so and offers no button.
-- **Later** hides that exact version; a newer release shows again.
-- After an update dsh hot-loads it: press **Reload** to use the new UI. If dsh reports `restart-required`, the card prompts **Restart now**. The restart goes through the route from step 3: a systemd unit is restarted with `systemd-run`, otherwise dsh re-executes itself in place (Linux/macOS). The page reloads once dsh is back. One restart applies every waiting update.
+- **Update all** appears when 2+ updates wait. **Later** hides that exact version; a newer release shows again.
+- After an update dsh hot-loads it: press **Reload** to use the new UI, or **Restart dsh** if you want a fresh process. If dsh reports `restart-required`, the card prompts **Restart now** (one shared button when several wait). The restart goes through the route from step 3: a systemd unit is restarted with `systemd-run`, otherwise dsh re-executes itself in place (Linux/macOS). The page reloads once dsh is back. One restart applies every waiting update.
 - No restart route (step 3 skipped, desktop app, Windows, `--port 0`): the card tells the user to restart dsh themselves.
 - Not updatable (linked, local or Git installs) or the check fails: the kit stays silent.
 

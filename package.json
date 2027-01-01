@@ -13,5 +13,5 @@
   "files": ["src", "README.md", "LICENSE"],
   "scripts": { "test": "node --test test/*.test.js" },
   "engines": { "node": ">=20" },
-  "keywords": ["dsh", "deepseek", "harness", "dsh-plugin", "update", "dshmarket"]
+  "keywords": ["dsh", "deepseek", "harness", "update", "dshmarket"]
 }

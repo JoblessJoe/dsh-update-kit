@@ -13,7 +13,7 @@ npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
 1. In the plugin's client entry, inject dsh's remote services:
 
    ```js
-   export const inject = [/* your services */, 'remote', 'remote:pluginManager']
+   export const inject = [/* your services */, 'slots', 'remote', 'remote:pluginManager']
    ```
 
 2. In `apply(ctx)`:
@@ -36,13 +36,15 @@ npm i -D dsh-update-kit        # or: npm i -D github:JoblessJoe/dsh-update-kit
    }
    ```
 
-4. Bundle it into `lib/client.js` (esbuild does this for a dev dependency). Users need nothing extra.
+4. Bundle it into `lib/client.js` (esbuild does this for a dev dependency; keep `react` external, dsh provides it). Users need nothing extra.
 
 ## How it works
 
 - **No third-party plugin needed.** It uses dsh's own plugin manager (`ctx.remote.pluginManager`): `listVersions` asks the registry the plugin was installed from, `updateBundle` installs in place. Same engine as dsh's Plugins page.
+- A **blue dot** appears on the sidebar's Plugins icon while updates wait (pure CSS, keyed to the plugin pinwheel icon), and an **Updates** tab on dsh's Plugins page (`plugins.tab` slot) shows the same overview, **Update all** and queue inside the normal plugin UI.
+- Re-checks every 15 min, when the tab regains focus, and right when the user clicks the Plugins icon.
 - Shows as a small pill ("3 updates available") that expands into an overview with **Update all**, per-plugin **Update**, and a live queue. It opens itself only when a restart is needed.
-- Checks 3 s after load, then every 6 h. Only packages registered via `registerUpdateNotice` are shown, in one card shared by all plugins on the page.
+- Checks 3 s after load. Only packages registered via `registerUpdateNotice` are shown, in one card shared by all plugins on the page.
 - Only stable, non-deprecated versions count. The newest version that is **compatible with the running dsh** is offered. If every newer version needs another dsh, the card says so and offers no button.
 - **Update all** appears when 2+ updates wait. **Later** hides that exact version; a newer release shows again.
 - After an update dsh hot-loads it: press **Reload** to use the new UI; no restart. Only if dsh reports `restart-required`, the card prompts **Restart now** (one shared button when several wait). The restart goes through the route from step 3: a systemd unit is restarted with `systemd-run`, otherwise dsh re-executes itself in place (Linux/macOS). The page reloads once dsh is back. One restart applies every waiting update.

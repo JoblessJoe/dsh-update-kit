@@ -157,3 +157,39 @@ test('dismissAll hides idle rows only, remembering their versions', async () => 
   assert.equal(kit.rows.size, 0)
   kit.destroy()
 })
+
+test('the indicator is on while an actionable update exists, off when none or only blocked ones', async () => {
+  const states = []
+  const api = { latest: async (n) => (n === 'a' ? found() : found({ target: null, newest: '3', blocked: true })) }
+  const kit = createKit({ api, restart: {}, dismissed: { has: () => false, add() {} }, view: { render() {}, destroy() {} }, indicator: (on) => states.push(on) })
+  kit.names.add('b')
+  await kit.check()
+  assert.equal(states.at(-1), false) // only a blocked row
+  kit.names.add('a')
+  await kit.check()
+  assert.equal(states.at(-1), true)
+  kit.destroy()
+  assert.equal(states.at(-1), false)
+})
+
+test('extra views (the Plugins tab) get the same state and can be removed', async () => {
+  const { kit } = setup({ a: found() })
+  const seen = []
+  const off = kit.addView({ render: (s) => seen.push(s.rows.size), destroy() { seen.push('gone') } })
+  kit.names.add('a')
+  await kit.check()
+  assert.equal(seen.at(-1), 1)
+  off()
+  assert.equal(seen.at(-1), 'gone')
+  kit.destroy()
+})
+
+test('overlapping checks are collapsed into one', async () => {
+  let calls = 0
+  const api = { latest: async () => { calls++; await new Promise(r => setTimeout(r, 10)); return null } }
+  const kit = createKit({ api, restart: {}, dismissed: { has: () => false, add() {} }, view: { render() {}, destroy() {} } })
+  kit.names.add('a')
+  await Promise.all([kit.check(), kit.check(), kit.check()])
+  assert.equal(calls, 1)
+  kit.destroy()
+})

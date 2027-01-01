@@ -77,7 +77,34 @@ function overview(rows, a) {
   return { text: '' }
 }
 
-/** The floating widget: a small pill, expanding into the update overview. One per page. */
+/** The overview: header, summary line with the main button, and one row per plugin. `collapse` adds the chevron. */
+function buildPanel(rows, a, { collapse, enter }) {
+  const o = overview(rows, a)
+  const head = el('div', 'dsuk-head')
+  head.append(icon('up'), el('span', '', 'Plugin updates'), el('span', 'dsuk-count', String(rows.size)))
+  if (collapse) {
+    const close = button('', a.toggle, 'ghost')
+    close.classList.add('dsuk-close')
+    close.setAttribute('aria-label', 'Collapse')
+    close.append(icon('chevron'))
+    head.append(close)
+  }
+  const summary = el('div', 'dsuk-summary')
+  summary.append(el('span', 'dsuk-note', o.text))
+  if (o.button) summary.append(o.button)
+  const list = el('div', 'dsuk-list')
+  list.append(...[...rows].map(([name, r]) => buildRow(name, r, a)))
+  const panel = el('div', 'dsuk-card')
+  panel.append(head, summary, list)
+  if (count(rows, 'idle') >= 2 && !count(rows, 'queued', 'running')) {
+    const foot = el('div', 'dsuk-foot')
+    foot.append(button('Hide for now', a.dismissAll))
+    panel.append(foot)
+  }
+  return panel
+}
+
+/** The floating widget: a small pill, expanding into the overview. One per page. */
 export function createCard() {
   let host = null
   let wasOpen = false
@@ -99,30 +126,29 @@ export function createCard() {
       pill.onclick = actions.toggle
       pill.append(icon(pillIcon, pillIcon === 'spin' ? 'dsuk-spin' : ''), el('span', '', label))
       if (!open) { wasOpen = false; return host.replaceChildren(pill) }
-
-      const o = overview(rows, actions)
-      const head = el('div', 'dsuk-head')
-      head.append(icon('up'), el('span', '', 'Plugin updates'), el('span', 'dsuk-count', String(rows.size)))
-      const close = button('', actions.toggle, 'ghost')
-      close.classList.add('dsuk-close')
-      close.setAttribute('aria-label', 'Collapse')
-      close.append(icon('chevron'))
-      head.append(close)
-      const summary = el('div', 'dsuk-summary')
-      summary.append(el('span', 'dsuk-note', o.text))
-      if (o.button) summary.append(o.button)
-      const panel = el('div', wasOpen ? 'dsuk-card' : 'dsuk-card dsuk-enter')
+      const panel = buildPanel(rows, { ...actions }, { collapse: true })
+      if (!wasOpen) panel.classList.add('dsuk-enter')
       wasOpen = true
-      const list = el('div', 'dsuk-list')
-      list.append(...[...rows].map(([name, r]) => buildRow(name, r, actions)))
-      panel.append(head, summary, list)
-      if (count(rows, 'idle') >= 2 && !count(rows, 'queued', 'running')) {
-        const foot = el('div', 'dsuk-foot')
-        foot.append(button('Hide for now', actions.dismissAll))
-        panel.append(foot)
-      }
       host.replaceChildren(panel, pill)
     },
     destroy() { host?.remove(); host = null },
+  }
+}
+
+/** The same overview inside a container (the Plugins page tab), with an all-clear state and a Check button. */
+export function createInlineView(container) {
+  return {
+    render({ rows, ...actions }) {
+      ensureCardStyles()
+      if (rows.size === 0) {
+        const empty = el('div', 'dsuk-card dsuk-inline dsuk-empty')
+        empty.append(el('span', 'dsuk-note', 'All plugins are up to date.'), button('Check for updates', actions.checkNow, 'ghost'))
+        return container.replaceChildren(empty)
+      }
+      const panel = buildPanel(rows, actions, { collapse: false })
+      panel.classList.add('dsuk-inline')
+      container.replaceChildren(panel)
+    },
+    destroy() { container.replaceChildren() },
   }
 }

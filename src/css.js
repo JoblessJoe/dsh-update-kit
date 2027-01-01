@@ -56,6 +56,13 @@ const CSS = `
 .dsuk-spin { animation: dsuk-rot 900ms linear infinite; }
 @keyframes dsuk-rot { to { transform: rotate(360deg); } }
 .dsuk-note { font-size: 12px; color: var(--dsw-alias-label-secondary, #666); }
+.dsuk-inline { position: static; width: 100%; max-width: 640px; max-height: none; box-shadow: none; animation: none; }
+.dsuk-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 12px 12px; }
+/* Blue dot on the Plugins icon (the panel glyph holding the plugin pinwheel). */
+html[data-dsuk-updates] [class*="_panelGlyph"]:has(svg[data-icon^="dsw-icon-plugin-pinwheel"]) { position: relative; }
+html[data-dsuk-updates] [class*="_panelGlyph"]:has(svg[data-icon^="dsw-icon-plugin-pinwheel"])::after {
+  content: ''; position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; border-radius: 50%; pointer-events: none;
+  background: var(--dsw-alias-state-info-primary, #3b82f6); box-shadow: 0 0 0 2px var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-base, #fff)); }
 .dsuk-msg { font-size: 12px; color: var(--dsw-alias-state-error-primary, #d33); }
 `
 

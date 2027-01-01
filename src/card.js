@@ -8,13 +8,13 @@ const el = (tag, cls, text) => {
   return e
 }
 const button = (label, onClick, kind = 'ghost') => {
-  const b = el('button', `dsuk-btn dsuk-${kind}`, label)
+  const b = el('button', `dsk2-btn dsk2-${kind}`, label)
   b.type = 'button'
   b.onclick = onClick
   return b
 }
 const sub = (...parts) => {
-  const s = el('span', 'dsuk-sub')
+  const s = el('span', 'dsk2-sub')
   for (const p of parts) s.append(typeof p === 'string' ? p : Object.assign(el('b'), { textContent: p.b }))
   return s
 }
@@ -26,42 +26,42 @@ function describe(name, r, a) {
   const later = button('Later', () => a.dismiss(name))
   switch (r.phase) {
     case 'queued': return { icon: ['clock', ''], sub: sub('Waiting · ', { b: r.to }) }
-    case 'running': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Installing ', { b: r.to }, '…'), bar: true }
-    case 'restarting': return { icon: ['spin', '', 'dsuk-spin'], sub: sub('Restarting dsh…'), bar: true }
-    case 'error': return { icon: ['error', 'dsuk-err'], sub: sub(r.msg), foot: [later, button('Retry', () => a.update(name), 'primary')] }
-    case 'done': return { icon: ['check', 'dsuk-ok'], sub: sub('Updated to ', { b: r.from }) }
-    case 'restart': return { icon: ['restart', 'dsuk-warn'], sub: sub('Updated to ', { b: r.from }, ' · needs a restart') }
+    case 'running': return { icon: ['spin', '', 'dsk2-spin'], sub: sub('Installing ', { b: r.to }, '…'), bar: true }
+    case 'restarting': return { icon: ['spin', '', 'dsk2-spin'], sub: sub('Restarting dsh…'), bar: true }
+    case 'error': return { icon: ['error', 'dsk2-err'], sub: sub(r.msg), foot: [later, button('Retry', () => a.update(name), 'primary')] }
+    case 'done': return { icon: ['check', 'dsk2-ok'], sub: sub('Updated to ', { b: r.from }) }
+    case 'restart': return { icon: ['restart', 'dsk2-warn'], sub: sub('Updated to ', { b: r.from }, ' · needs a restart') }
     default:
-      if (r.blocked) return { icon: ['warn', 'dsuk-warn'], sub: sub('Version ', { b: r.newest }, ' needs a different dsh'), foot: [later] }
+      if (r.blocked) return { icon: ['warn', 'dsk2-warn'], sub: sub('Version ', { b: r.newest }, ' needs a different dsh'), foot: [later] }
       return { icon: ['up', ''], sub: sub({ b: r.from }, ' → ', { b: r.to }), action: button('Update', () => a.update(name), 'ghost') }
   }
 }
 
 function buildRow(name, r, a) {
   const d = describe(name, r, a)
-  const row = el('div', 'dsuk-row')
-  const main = el('div', 'dsuk-main')
-  const ic = el('span', `dsuk-icon ${d.icon[1] ?? ''}`)
+  const row = el('div', 'dsk2-row')
+  const main = el('div', 'dsk2-main')
+  const ic = el('span', `dsk2-icon ${d.icon[1] ?? ''}`)
   ic.append(icon(d.icon[0], d.icon[2]))
-  const title = el('span', 'dsuk-name', name)
+  const title = el('span', 'dsk2-name', name)
   title.title = name
-  const text = el('div', 'dsuk-text')
+  const text = el('div', 'dsk2-text')
   text.append(title, d.sub)
   main.append(ic, text)
   if (d.action) main.append(d.action)
   row.append(main)
-  if (d.bar) row.append(el('div', 'dsuk-bar'))
-  if (d.foot) { const f = el('div', 'dsuk-actions'); f.append(...d.foot); row.append(f) }
+  if (d.bar) row.append(el('div', 'dsk2-bar'))
+  if (d.foot) { const f = el('div', 'dsk2-actions'); f.append(...d.foot); row.append(f) }
   return row
 }
 
 /** The collapsed pill's label and tone: what the user most needs to know. */
 function pillState(rows) {
   const restart = count(rows, 'restart'), busy = count(rows, 'queued', 'running'), failed = count(rows, 'error')
-  if (restart) return ['restart', 'dsuk-warn', 'Restart needed']
+  if (restart) return ['restart', 'dsk2-warn', 'Restart needed']
   const finished = count(rows, 'done', 'restart', 'error')
   if (busy) return ['spin', '', `Updating ${finished + 1} of ${finished + busy}…`]
-  if (failed) return ['error', 'dsuk-err', `${plural(failed, 'update')} failed`]
+  if (failed) return ['error', 'dsk2-err', `${plural(failed, 'update')} failed`]
   const waiting = count(rows, 'idle')
   return ['up', '', waiting ? `${plural(waiting, 'update')} available` : 'Plugins up to date']
 }
@@ -80,24 +80,24 @@ function overview(rows, a) {
 /** The overview: header, summary line with the main button, and one row per plugin. `collapse` adds the chevron. */
 function buildPanel(rows, a, { collapse, enter }) {
   const o = overview(rows, a)
-  const head = el('div', 'dsuk-head')
-  head.append(icon('up'), el('span', '', 'Plugin updates'), el('span', 'dsuk-count', String(rows.size)))
+  const head = el('div', 'dsk2-head')
+  head.append(icon('up'), el('span', '', 'Plugin updates'), el('span', 'dsk2-count', String(rows.size)))
   if (collapse) {
     const close = button('', a.toggle, 'ghost')
-    close.classList.add('dsuk-close')
+    close.classList.add('dsk2-close')
     close.setAttribute('aria-label', 'Collapse')
     close.append(icon('chevron'))
     head.append(close)
   }
-  const summary = el('div', 'dsuk-summary')
-  summary.append(el('span', 'dsuk-note', o.text))
+  const summary = el('div', 'dsk2-summary')
+  summary.append(el('span', 'dsk2-note', o.text))
   if (o.button) summary.append(o.button)
-  const list = el('div', 'dsuk-list')
+  const list = el('div', 'dsk2-list')
   list.append(...[...rows].map(([name, r]) => buildRow(name, r, a)))
-  const panel = el('div', 'dsuk-card')
+  const panel = el('div', 'dsk2-card')
   panel.append(head, summary, list)
   if (count(rows, 'idle') >= 2 && !count(rows, 'queued', 'running')) {
-    const foot = el('div', 'dsuk-foot')
+    const foot = el('div', 'dsk2-foot')
     foot.append(button('Hide for now', a.dismissAll))
     panel.append(foot)
   }
@@ -113,21 +113,21 @@ export function createCard() {
       if (rows.size === 0) { host?.remove(); host = null; return }
       if (!host) {
         ensureCardStyles()
-        host = el('div', 'dsuk-root')
+        host = el('div', 'dsk2-root')
         host.setAttribute('role', 'status')
         host.setAttribute('aria-live', 'polite')
         host.dataset.dshUpdateKit = ''
         document.body.appendChild(host)
       }
       const [pillIcon, tone, label] = pillState(rows)
-      const pill = el('button', `dsuk-pill ${tone}`)
+      const pill = el('button', `dsk2-pill ${tone}`)
       pill.type = 'button'
       pill.setAttribute('aria-expanded', String(open))
       pill.onclick = actions.toggle
-      pill.append(icon(pillIcon, pillIcon === 'spin' ? 'dsuk-spin' : ''), el('span', '', label))
+      pill.append(icon(pillIcon, pillIcon === 'spin' ? 'dsk2-spin' : ''), el('span', '', label))
       if (!open) { wasOpen = false; return host.replaceChildren(pill) }
       const panel = buildPanel(rows, { ...actions }, { collapse: true })
-      if (!wasOpen) panel.classList.add('dsuk-enter')
+      if (!wasOpen) panel.classList.add('dsk2-enter')
       wasOpen = true
       host.replaceChildren(panel, pill)
     },
@@ -141,12 +141,12 @@ export function createInlineView(container) {
     render({ rows, ...actions }) {
       ensureCardStyles()
       if (rows.size === 0) {
-        const empty = el('div', 'dsuk-card dsuk-inline dsuk-empty')
-        empty.append(el('span', 'dsuk-note', 'All plugins are up to date.'), button('Check for updates', actions.checkNow, 'ghost'))
+        const empty = el('div', 'dsk2-card dsk2-inline dsk2-empty')
+        empty.append(el('span', 'dsk2-note', 'All plugins are up to date.'), button('Check for updates', actions.checkNow, 'ghost'))
         return container.replaceChildren(empty)
       }
       const panel = buildPanel(rows, actions, { collapse: false })
-      panel.classList.add('dsuk-inline')
+      panel.classList.add('dsk2-inline')
       container.replaceChildren(panel)
     },
     destroy() { container.replaceChildren() },

@@ -4,6 +4,6 @@ import { ensureCardStyles } from './css.js'
 export function createIndicator(doc = document) {
   return (on) => {
     if (on) ensureCardStyles()
-    doc.documentElement.toggleAttribute('data-dsuk-updates', on)
+    doc.documentElement.toggleAttribute('data-dsk2-updates', on)
   }
 }

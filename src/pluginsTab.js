@@ -10,7 +10,7 @@ export function makeUpdatesTab(kit) {
       const view = createInlineView(ref.current)
       return kit.addView(view)
     }, [])
-    return createElement('div', { ref, className: 'dsuk-tab', style: { padding: '8px 4px' } })
+    return createElement('div', { ref, className: 'dsk2-tab', style: { padding: '8px 4px' } })
   }
 }
 

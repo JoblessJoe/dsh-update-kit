@@ -193,3 +193,18 @@ test('overlapping checks are collapsed into one', async () => {
   assert.equal(calls, 1)
   kit.destroy()
 })
+
+test('while an extra view (the Plugins tab) is open, the floating view gets no rows', async () => {
+  const floating = []
+  const api = { latest: async () => found() }
+  const kit = createKit({ api, restart: {}, dismissed: { has: () => false, add() {} }, view: { render: (s) => floating.push(s.rows.size), destroy() {} } })
+  kit.names.add('a')
+  await kit.check()
+  assert.equal(floating.at(-1), 1)
+  const off = kit.addView({ render() {}, destroy() {} })
+  assert.equal(floating.at(-1), 0)
+  off()
+  kit.render()
+  assert.equal(floating.at(-1), 1)
+  kit.destroy()
+})

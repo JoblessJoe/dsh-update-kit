@@ -18,7 +18,10 @@ export function createKit({ api, restart, dismissed, view, indicator = () => {},
     if (dead) return
     indicator([...rows.values()].some(r => !r.blocked)) // blue dot on the Plugins icon while anything needs attention
     const state = { rows, open, toggle, update, updateAll, dismiss, dismissAll, restartNow, reload, checkNow: check }
-    for (const v of views) v.render(state)
+    // The Plugins-page tab is the full overview: while it is open, the floating card stays out of the way.
+    const floating = views.size > 1 ? { ...state, rows: new Map() } : state
+    let first = true
+    for (const v of views) { v.render(first ? floating : state); first = false }
   }
   const schedule = (ms) => { if (!dead) { clearTimeout(timer); timer = setTimeout(check, ms) } }
   const toggle = () => { open = !open; render() }
